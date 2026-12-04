@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+<title>Sign In - SwiftMart Kenya</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+<style>
+  :root {
+    --brand: #0b2b4e;
+    --brand-light: #1e4a76;
+    --accent: #e63946;
+    --accent-yellow: #f9d71c;
+    --bg-body: #f5f7fa;
+    --bg-card: #ffffff;
+    --text-primary: #1e293b;
+    --text-secondary: #64748b;
+    --text-light: #94a3b8;
+    --border: #e2e8f0;
+    --success: #10b981;
+    --radius: 16px;
+    --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  html, body {
+    height: 100%;
+  }
+
+  body {
+    background: var(--bg-body);
+    color: var(--text-primary);
+    display: flex;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ---------- LEFT PANEL (BRANDING) ---------- */
+  .brand-panel {
+    display: none;
+    flex: 1;
+    background: linear-gradient(135deg, #0b2b4e 0%, #1e4a76 50%, #163a5f 100%);
+    color: white;
+    padding: 60px 50px;
+    position: relative;
+    overflow: hidden;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .brand-panel::before {
+    content: '';
+    position: absolute;
+    top: -100px;
+    right: -100px;
+    width: 400px;
+    height: 400px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 50%;
+    animation: float 8s ease-in-out infinite;
+  }
+
+  .brand-panel::after {
+    content: '';
+    position: absolute;
+    bottom: -150px;
+    left: -100px;
+    width: 500px;
+    height: 500px;
+    background: rgba(249, 215, 28, 0.06);
+    border-radius: 50%;
+    animation: float 10s ease-in-out infinite reverse;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(30px, -30px) scale(1.05); }
+  }
+
+  .brand-logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 1.8rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .brand-logo i {
+    color: var(--accent-yellow);
+    font-size: 2.2rem;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.15); }
+  }
+
+  .brand-logo .ke {
+    font-size: 0.85rem;
+    background: var(--accent);
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+
+  .brand-content {
+    position: relative;
+    z-index: 2;
+    max-width: 420px;
+  }
+
+  .brand-content h2 {
+    font-size: 2.4rem;
+    font-weight: 800;
+    line-height: 1.2;
+    margin-bottom: 18px;
+    letter-spacing: -1px;
+  }
+
+  .brand-content h2 span {
+    color: var(--accent-yellow);
+  }
+
+  .brand-content p {
+    font-size: 1rem;
+    opacity: 0.85;
+    line-height: 1.7;
+    margin-bottom: 32px;
+  }
+
+  .brand-features {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .brand-feature {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  .brand-feature i {
+    width: 40px;
+    height: 40px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    color: var(--accent-yellow);
+    flex-shrink: 0;
+    transition: var(--transition);
+  }
+
+  .brand-feature:hover i {
+    background: rgba(249, 215, 28, 0.2);
+    transform: scale(1.1) rotate(-5deg);
+  }
+
+  .brand-footer {
+    position: relative;
+    z-index: 2;
+    font-size: 0.8rem;
+    opacity: 0.6;
+  }
+
+  /* ---------- RIGHT PANEL (FORM) ---------- */
+  .form-panel {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: var(--bg-body);
+    position: relative;
+  }
+
+  .form-container {
+    width: 100%;
+    max-width: 420px;
+    background: var(--bg-card);
+    border-radius: 24px;
+    padding: 40px 36px;
+    box-shadow: 0 20px 60px -15px rgba(11, 43, 78, 0.15),
+                0 0 0 1px rgba(11, 43, 78, 0.03);
+    animation: formIn 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  @keyframes formIn {
+    from { opacity: 0; transform: translateY(20px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .mobile-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1.4rem;
+    font-weight: 800;
+    color: var(--brand);
+    margin-bottom: 24px;
+    justify-content: center;
+  }
+
+  .mobile-brand i {
+    color: var(--accent);
+    font-size: 1.6rem;
+  }
+
+  .mobile-brand .ke {
+    font-size: 0.7rem;
+    background: var(--accent);
+    color: white;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 700;
+  }
+
+  .form-header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+
+  .form-header h1 {
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    letter-spacing: -0.5px;
+    margin-bottom: 6px;
+  }
+
+  .form-header p {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+
+  /* Tab switcher */
+  .auth-tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--bg-body);
+    border-radius: 14px;
+    padding: 4px;
+    margin-bottom: 26px;
+  }
+
+  .auth-tab {
+    flex: 1;
+    background: transparent;
+    border: none;
+    padding: 11px;
+    border-radius: 11px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: var(--transition);
+    font-family: inherit;
+  }
+
+  .auth-tab.active {
+    background: var(--bg-card);
+    color: var(--brand);
+    box-shadow: 0 2px 8px rgba(11,43,78,0.08);
+  }
+
+  .auth-tab:hover:not(.active) {
+    color: var(--brand);
+  }
+
+  /* Form fields */
+  .field {
+    margin-bottom: 16px;
+    position: relative;
+  }
+
+  .field label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 7px;
+    letter-spacing: 0.2px;
+  }
+
+  .input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .input-wrap > i {
+    position: absolute;
+    left: 16px;
+    color: var(--text-light);
+    font-size: 0.9rem;
+    pointer-events: none;
+    transition: var(--transition);
+  }
+
+  .input-wrap input {
+    width: 100%;
+    padding: 13px 16px 13px 44px;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    font-size: 0.9rem;
+    font-family: inherit;
+    color: var(--text-primary);
+    background: var(--bg-card);
+    outline: none;
+    transition: var(--transition);
+  }
+
+  .input-wrap input::placeholder {
+    color: var(--text-light);
+    font-size: 0.85rem;
+  }
+
+  .input-wrap input:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 4px rgba(11,43,78,0.08);
+  }
+
+  .input-wrap input:focus + i,
+  .input-wrap input:not(:placeholder-shown) + i {
+    color: var(--brand);
+  }
+
+  .input-wrap .toggle-pass {
+    position: absolute;
+    right: 14px;
+    background: none;
+    border: none;
+    color: var(--text-light);
+    cursor: pointer;
+    font-size: 0.9rem;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: var(--transition);
+  }
+
+  .input-wrap .toggle-pass:hover {
+    color: var(--brand);
+  }
+
+  /* Phone prefix */
+  .phone-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .phone-prefix {
+    position: absolute;
+    left: 16px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    pointer-events: none;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .phone-prefix::after {
+    content: '';
+    width: 1px;
+    height: 18px;
+    background: var(--border);
+    margin-left: 2px;
+  }
+
+  .phone-wrap input {
+    padding-left: 68px;
+  }
+
+  /* Submit button */
+  .submit-btn {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 12px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: var(--transition);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 8px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .submit-btn.primary {
+    background: var(--brand);
+    color: white;
+    box-shadow: 0 4px 14px rgba(11,43,78,0.25);
+  }
+
+  .submit-btn.primary:hover:not(:disabled) {
+    background: var(--brand-light);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(11,43,78,0.3);
+  }
+
+  .submit-btn.primary:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  .submit-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none !important;
+  }
+
+  .submit-btn .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* Messages */
+  .message {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    margin-top: 16px;
+    animation: msgIn 0.3s ease;
+  }
+
+  .message.show {
+    display: flex;
+  }
+
+  .message.error {
+    background: rgba(230, 57, 70, 0.1);
+    color: var(--accent);
+  }
+
+  .message.success {
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--success);
+  }
+
+  @keyframes msgIn {
+    from { opacity: 0; transform: translateY(-5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Divider */
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 22px 0;
+    color: var(--text-light);
+    font-size: 0.72rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .divider::before,
+  .divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Footer links */
+  .form-footer {
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+  }
+
+  .form-footer a {
+    color: var(--brand);
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: var(--transition);
+  }
+
+  .form-footer a:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+
+  .back-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 20px;
+    padding: 11px;
+    background: var(--bg-body);
+    border-radius: 12px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.82rem;
+    font-weight: 600;
+    transition: var(--transition);
+  }
+
+  .back-link:hover {
+    background: var(--border);
+    color: var(--brand);
+  }
+
+  .back-link i {
+    transition: transform var(--transition);
+  }
+
+  .back-link:hover i {
+    transform: translateX(-3px);
+  }
+
+  /* Responsive */
+  @media (min-width: 900px) {
+    .brand-panel {
+      display: flex;
+    }
+    .mobile-brand {
+      display: none;
+    }
+    .form-panel {
+      background: linear-gradient(135deg, #f8fafc 0%, #eef2f6 100%);
+    }
+  }
+
+  @media (max-width: 480px) {
+    .form-container {
+      padding: 32px 24px;
+      border-radius: 20px;
+    }
+    .form-header h1 {
+      font-size: 1.35rem;
+    }
+    body {
+      padding: 8px;
+    }
+  }
+
+  /* Subtle entrance for fields */
+  .field {
+    animation: fieldIn 0.4s ease backwards;
+  }
+  .field:nth-child(1) { animation-delay: 0.05s; }
+  .field:nth-child(2) { animation-delay: 0.1s; }
+  .field:nth-child(3) { animation-delay: 0.15s; }
+  .field:nth-child(4) { animation-delay: 0.2s; }
+
+  @keyframes fieldIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+
+  <!-- LEFT BRANDING PANEL (desktop) -->
+  <aside class="brand-panel">
+    <div class="brand-logo">
+      <i class="fas fa-bolt"></i>
+      <span>SwiftMart</span>
+      <span class="ke">KE</span>
+    </div>
+
+    <div class="brand-content">
+      <h2>Shop smarter.<br><span>Live better.</span></h2>
+      <p>Kenya's fastest-growing online store. Genuine products, same-day delivery, and secure M-Pesa payments.</p>
+
+      <div class="brand-features">
+        <div class="brand-feature">
+          <i class="fas fa-truck-fast"></i>
+          <span>Same-day delivery in Nairobi</span>
+        </div>
+        <div class="brand-feature">
+          <i class="fas fa-shield-alt"></i>
+          <span>100% secure M-Pesa & card payments</span>
+        </div>
+        <div class="brand-feature">
+          <i class="fas fa-undo-alt"></i>
+          <span>7-day easy returns policy</span>
+        </div>
+        <div class="brand-feature">
+          <i class="fas fa-headset"></i>
+          <span>24/7 customer support</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="brand-footer">
+      © 2025 SwiftMart Kenya. All rights reserved.
+    </div>
+  </aside>
+
+  <!-- RIGHT FORM PANEL -->
+  <main class="form-panel">
+    <div class="form-container">
+      <!-- Mobile logo -->
+      <div class="mobile-brand">
+        <i class="fas fa-bolt"></i>
+        <span>SwiftMart</span>
+        <span class="ke">KE</span>
+      </div>
+
+      <div class="form-header">
+        <h1 id="formTitle">Welcome back</h1>
+        <p id="formSubtitle">Sign in to continue shopping with SwiftMart</p>
+      </div>
+
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tabLogin" onclick="switchTab('login')">Sign In</button>
+        <button class="auth-tab" id="tabSignup" onclick="switchTab('signup')">Create Account</button>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="field">
+          <label for="loginEmail">Email address</label>
+          <div class="input-wrap">
+            <input type="email" id="loginEmail" placeholder="you@example.com" required autocomplete="email">
+            <i class="fas fa-envelope"></i>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <div class="input-wrap">
+            <input type="password" id="loginPassword" placeholder="Enter your password" required autocomplete="current-password">
+            <i class="fas fa-lock"></i>
+            <button type="button" class="toggle-pass" onclick="togglePassword('loginPassword', this)" tabindex="-1">
+              <i class="far fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="message" id="loginMessage"></div>
+
+        <button type="submit" class="submit-btn primary" id="loginBtn">
+          <span>Sign In</span>
+          <i class="fas fa-arrow-right"></i>
+        </button>
+
+        <div class="form-footer" style="margin-top:16px;">
+          <a onclick="showForgotPassword()">Forgot password?</a>
+        </div>
+      </form>
+
+      <!-- SIGNUP FORM -->
+      <form id="signupForm" style="display:none;" onsubmit="handleSignup(event)">
+        <div class="field">
+          <label for="signupName">Full name</label>
+          <div class="input-wrap">
+            <input type="text" id="signupName" placeholder="Jane Wanjiku" required autocomplete="name">
+            <i class="fas fa-user"></i>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="signupPhone">Phone number</label>
+          <div class="input-wrap phone-wrap">
+            <span class="phone-prefix">🇰🇪 +254</span>
+            <input type="tel" id="signupPhone" placeholder="712 345 678" required autocomplete="tel">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="signupEmail">Email address</label>
+          <div class="input-wrap">
+            <input type="email" id="signupEmail" placeholder="you@example.com" required autocomplete="email">
+            <i class="fas fa-envelope"></i>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="signupPassword">Password</label>
+          <div class="input-wrap">
+            <input type="password" id="signupPassword" placeholder="Minimum 6 characters" required minlength="6" autocomplete="new-password">
+            <i class="fas fa-lock"></i>
+            <button type="button" class="toggle-pass" onclick="togglePassword('signupPassword', this)" tabindex="-1">
+              <i class="far fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="message" id="signupMessage"></div>
+
+        <button type="submit" class="submit-btn primary" id="signupBtn">
+          <span>Create Account</span>
+          <i class="fas fa-user-plus"></i>
+        </button>
+      </form>
+
+      <div class="divider">or</div>
+
+      <a href="index.html" class="back-link">
+        <i class="fas fa-arrow-left"></i>
+        <span>Continue browsing as guest</span>
+      </a>
+    </div>
+  </main>
+
+<script>
+  // ============================================
+  // SUPABASE CONFIG
+  // ⚠️ REPLACE WITH YOUR ACTUAL KEYS ⚠️
+  // ============================================
+  const SUPABASE_URL = "https://buwwkbfcbqtnnbjbykzm.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_mO0snpFuOx4PTEtniQZ32Q_qjDFX-56";
+  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // ============================================
+  // UI STATE
+  // ============================================
+  let currentMode = 'login';
+
+  const formTitle = document.getElementById('formTitle');
+  const formSubtitle = document.getElementById('formSubtitle');
+  const loginForm = document.getElementById('loginForm');
+  const signupForm = document.getElementById('signupForm');
+  const tabLogin = document.getElementById('tabLogin');
+  const tabSignup = document.getElementById('tabSignup');
+  const loginMessage = document.getElementById('loginMessage');
+  const signupMessage = document.getElementById('signupMessage');
+
+  function switchTab(mode) {
+    currentMode = mode;
+    const isLogin = mode === 'login';
+
+    tabLogin.classList.toggle('active', isLogin);
+    tabSignup.classList.toggle('active', !isLogin);
+
+    loginForm.style.display = isLogin ? 'block' : 'none';
+    signupForm.style.display = isLogin ? 'none' : 'block';
+
+    formTitle.textContent = isLogin ? 'Welcome back' : 'Create your account';
+    formSubtitle.textContent = isLogin
+      ? 'Sign in to continue shopping with SwiftMart'
+      : 'Join thousands of happy shoppers in Kenya';
+
+    hideMessage(loginMessage);
+    hideMessage(signupMessage);
+  }
+
+  function togglePassword(inputId, btn) {
+    const input = document.getElementById(inputId);
+    const icon = btn.querySelector('i');
+    if (input.type === 'password') {
+      input.type = 'text';
+      icon.className = 'far fa-eye-slash';
+    } else {
+      input.type = 'password';
+      icon.className = 'far fa-eye';
+    }
+  }
+
+  function showMessage(el, text, type = 'error') {
+    el.innerHTML = `<i class="fas ${type === 'error' ? 'fa-exclamation-circle' : 'fa-check-circle'}"></i><span>${text}</span>`;
+    el.className = `message ${type} show`;
+  }
+
+  function hideMessage(el) {
+    el.className = 'message';
+    el.innerHTML = '';
+  }
+
+  function setLoading(btn, loading, text = '') {
+    if (loading) {
+      btn.disabled = true;
+      btn.dataset.originalHtml = btn.innerHTML;
+      btn.innerHTML = `<div class="spinner"></div><span>${text || 'Please wait...'}</span>`;
+    } else {
+      btn.disabled = false;
+      if (btn.dataset.originalHtml) {
+        btn.innerHTML = btn.dataset.originalHtml;
+        delete btn.dataset.originalHtml;
+      }
+    }
+  }
+
+  // ============================================
+  // LOGIN HANDLER
+  // ============================================
+  async function handleLogin(e) {
+    e.preventDefault();
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    const btn = document.getElementById('loginBtn');
+
+    hideMessage(loginMessage);
+    setLoading(btn, true, 'Signing in...');
+
+    try {
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+
+      showMessage(loginMessage, 'Welcome back! Redirecting...', 'success');
+      setTimeout(() => window.location.href = 'index.html', 800);
+    } catch (err) {
+      let msg = err.message || 'Failed to sign in';
+      if (msg.includes('Invalid login')) msg = 'Incorrect email or password';
+      if (msg.includes('Email not confirmed')) msg = 'Please confirm your email first';
+      showMessage(loginMessage, msg, 'error');
+      setLoading(btn, false);
+    }
+  }
+
+  // ============================================
+  // SIGNUP HANDLER
+  // ============================================
+  async function handleSignup(e) {
+    e.preventDefault();
+    const name = document.getElementById('signupName').value.trim();
+    const phoneRaw = document.getElementById('signupPhone').value.trim();
+    const email = document.getElementById('signupEmail').value.trim();
+    const password = document.getElementById('signupPassword').value;
+    const btn = document.getElementById('signupBtn');
+
+    hideMessage(signupMessage);
+
+    // Normalize phone: strip leading 0 and spaces
+    const phone = phoneRaw.replace(/\s/g, '').replace(/^0/, '');
+    const fullPhone = '+254' + phone;
+
+    setLoading(btn, true, 'Creating account...');
+
+    try {
+      const { data, error } = await supabaseClient.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { full_name: name, phone: fullPhone }
+        }
+      });
+
+      if (error) throw error;
+
+      // Insert into profiles table
+      if (data.user) {
+        const { error: profileError } = await supabaseClient
+          .from('profiles')
+          .upsert({
+            id: data.user.id,
+            full_name: name,
+            phone: fullPhone,
+            email: email,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'id' });
+
+        if (profileError) {
+          console.warn('Profile save error:', profileError);
+        }
+      }
+
+      if (data.session) {
+        showMessage(signupMessage, 'Account created! Redirecting...', 'success');
+        setTimeout(() => window.location.href = 'index.html', 1000);
+      } else {
+        showMessage(signupMessage, 'Check your email to confirm your account, then sign in.', 'success');
+        setLoading(btn, false);
+      }
+    } catch (err) {
+      let msg = err.message || 'Failed to create account';
+      if (msg.includes('already registered')) msg = 'This email is already registered. Try signing in.';
+      if (msg.includes('valid email')) msg = 'Please enter a valid email address';
+      showMessage(signupMessage, msg, 'error');
+      setLoading(btn, false);
+    }
+  }
+
+  // ============================================
+  // FORGOT PASSWORD
+  // ============================================
+  async function showForgotPassword() {
+    const email = document.getElementById('loginEmail').value.trim();
+    if (!email) {
+      showMessage(loginMessage, 'Enter your email above first, then click "Forgot password"', 'error');
+      document.getElementById('loginEmail').focus();
+      return;
+    }
+
+    const btn = document.getElementById('loginBtn');
+    setLoading(btn, true, 'Sending reset link...');
+
+    try {
+      const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + '/reset-password.html'
+      });
+      if (error) throw error;
+      showMessage(loginMessage, `Reset link sent to ${email}. Check your inbox.`, 'success');
+    } catch (err) {
+      showMessage(loginMessage, err.message || 'Failed to send reset link', 'error');
+    } finally {
+      setLoading(btn, false);
+    }
+  }
+
+  // ============================================
+  // CHECK IF ALREADY LOGGED IN
+  // ============================================
+  (async function checkSession() {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (session && session.user) {
+      window.location.href = 'index.html';
+    }
+  })();
+
+  // ============================================
+  // ENTER KEY NAVIGATION
+  // ============================================
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (currentMode === 'signup') switchTab('login');
+    }
+  });
+</script>
+</body>
+</html>
