@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SwiftMart Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;font-family:Inter,system-ui}
+body{background:#f5f7fa;margin:0;padding:16px;color:#1e293b}
+h1{color:#0b2b4e}
+.card{background:#fff;padding:18px;border-radius:16px;box-shadow:0 3px 10px rgba(0,0,0,.05);margin-bottom:16px}
+input,select{width:100%;padding:12px;margin:6px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px}
+button{background:#0b2b4e;color:#fff;border:0;padding:12px 20px;border-radius:30px;font-weight:700;cursor:pointer}
+button.red{background:#e63946}
+table{width:100%;border-collapse:collapse}
+td,th{padding:10px;text-align:left;border-bottom:1px solid #eee;font-size:14px}
+img{width:50px;height:50px;object-fit:cover;border-radius:8px}
+</style>
+</head>
+<body>
+<h1>⚡ SwiftMart Admin</h1>
+<p>Manage your shop — products live in Supabase</p>
+
+<div class="card">
+<h3>➕ Add New Product</h3>
+<input id="pName" placeholder="Product name e.g. Maize Flour 2kg">
+<input id="pPrice" type="number" placeholder="Price e.g. 350">
+<input id="pOld" type="number" placeholder="Old price e.g. 420 (optional)">
+<input id="pCat" placeholder="Category e.g. food, phones, fashion">
+<input id="pImg" placeholder="Image URL (optional)">
+<button onclick="addProduct()">Add Product</button>
+<p id="msg"></p>
+</div>
+
+<div class="card">
+<h3>📦 All Products (<span id="count">0</span>)</h3>
+<button onclick="loadProducts()">🔄 Refresh</button>
+<div id="list">Loading...</div>
+</div>
+
+<div class="card">
+<h3>🧾 Orders</h3>
+<div id="orders">No orders yet - orders will appear here when customers checkout</div>
+</div>
+
+<script>
+const SUPABASE_URL = "PASTE_YOUR_PROJECT_URL_HERE";
+const SUPABASE_ANON_KEY = "PASTE_YOUR_PUBLISHABLE_KEY_HERE";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+async function loadProducts(){
+  const {data,error} = await db.from('products').select('*').order('id',{ascending:false});
+  if(error){document.getElementById('list').innerHTML = "Error: "+error.message; return;}
+  document.getElementById('count').innerText = data.length;
+  let html = `<table><tr><th>Product</th><th>Price</th><th>Category</th><th></th></tr>`;
+  data.forEach(p=>{
+    html += `<tr><td><b>${p.name}</b></td><td>KSh ${p.price}</td><td>${p.category||''}</td><td><button class="red" onclick="delProduct(${p.id})">Delete</button></td></tr>`;
+  });
+  html += `</table>`;
+  document.getElementById('list').innerHTML = html;
+}
+
+async function addProduct(){
+  const name = document.getElementById('pName').value;
+  const price = Number(document.getElementById('pPrice').value);
+  const old_price = Number(document.getElementById('pOld').value) || price;
+  const category = document.getElementById('pCat').value || 'all';
+  const image_url = document.getElementById('pImg').value || '';
+  if(!name || !price){alert('Add name + price'); return;}
+  const {error} = await db.from('products').insert([{name, price, old_price, category, image_url}]);
+  if(error){document.getElementById('msg').innerText = "Error: "+error.message; return;}
+  document.getElementById('msg').innerText = "✅ Added! Check your shop.";
+  document.getElementById('pName').value=''; document.getElementById('pPrice').value='';
+  loadProducts();
+}
+
+async function delProduct(id){
+  if(!confirm('Delete this product?')) return;
+  await db.from('products').delete().eq('id', id);
+  loadProducts();
+}
+loadProducts();
+</script>
+</body>
+</html>
