@@ -988,13 +988,22 @@
     <!-- ==================== ACCOUNT PAGE ==================== -->
     <div id="page-account" class="page">
         <div class="account-page-container">
-            <div class="account-header">
-                <div class="account-avatar">
-                    <i class="fas fa-user"></i>
-                </div>
-                <h2>Welcome to SwiftMart</h2>
-                <p>Sign in to access your orders, wishlist, and more</p>
-                <button class="sign-in-btn ripple" onclick="showToast('🔐 Sign-in coming soon!')">
+     <div class="account-header">
+  <div class="account-avatar"><i class="fas fa-user"></i></div>
+  <h2 id="accountTitle">Welcome to SwiftMart</h2>
+  <p id="accountSub">Sign in to access your orders</p>
+
+  <div id="authBox" style="max-width:380px;margin:0 auto;text-align:left;background:#fff;padding:18px;border-radius:16px;border:1px solid #e2e8f0">
+    <input id="authName" placeholder="Full Name (for Sign Up)" style="width:100%;padding:12px;margin:6px 0;border:1px solid #e2e8f0;border-radius:10px">
+    <input id="authPhone" placeholder="Phone e.g. 0712345678" style="width:100%;padding:12px;margin:6px 0;border:1px solid #e2e8f0;border-radius:10px">
+    <input id="authEmail" type="email" placeholder="Email" style="width:100%;padding:12px;margin:6px 0;border:1px solid #e2e8f0;border-radius:10px">
+    <input id="authPass" type="password" placeholder="Password (min 6)" style="width:100%;padding:12px;margin:6px 0;border:1px solid #e2e8f0;border-radius:10px">
+    <button onclick="signUp()" style="width:100%;background:#0b2b4e;color:#fff;border:0;padding:12px;border-radius:30px;font-weight:700;margin-top:6px;cursor:pointer">Create Account</button>
+    <button onclick="signIn()" style="width:100%;background:#f9d71c;color:#0b2b4e;border:0;padding:12px;border-radius:30px;font-weight:700;margin-top:8px;cursor:pointer">Login</button>
+    <button id="logoutBtn" onclick="logOut()" style="display:none;width:100%;background:#e63946;color:#fff;border:0;padding:12px;border-radius:30px;font-weight:700;margin-top:8px;cursor:pointer">Logout</button>
+    <p id="authMsg" style="font-size:13px;text-align:center;margin-top:10px;color:#64748b"></p>
+  </div>
+</div>
                     <i class="fas fa-sign-in-alt" style="margin-right:6px;"></i> Sign In / Register
                 </button>
             </div>
@@ -1697,6 +1706,49 @@
         removeFromCart = function(...args) { origRemove.apply(this, args); saveCart(); };
         const origClear = clearCart;
         clearCart = function(...args) { origClear.apply(this, args); saveCart(); };
+
+// ===== AUTH - CUSTOMER LOGIN =====
+async function signUp(){
+  const name = document.getElementById('authName').value;
+  const phone = document.getElementById('authPhone').value;
+  const email = document.getElementById('authEmail').value;
+  const pass = document.getElementById('authPass').value;
+  if(!email || !pass){ document.getElementById('authMsg').innerText = "Enter email + password"; return; }
+  
+  const { data, error } = await supabaseClient.auth.signUp({ email, password: pass });
+  if(error){ document.getElementById('authMsg').innerText = "Error: "+error.message; return; }
+  
+  // Save extra info in profiles table
+  if(data.user){
+    await supabaseClient.from('profiles').insert([{ id: data.user.id, full_name: name, phone, email }]);
+  }
+  document.getElementById('authMsg').innerText = "✅ Account created! You are logged in as " + email;
+  checkUser();
+}
+
+async function signIn(){
+  const email = document.getElementById('authEmail').value;
+  const pass = document.getElementById('authPass').value;
+  const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: pass });
+  if(error){ document.getElementById('authMsg').innerText = "Error: "+error.message; return; }
+  document.getElementById('authMsg').innerText = "✅ Welcome back!";
+  checkUser();
+}
+
+async function logOut(){
+  await supabaseClient.auth.signOut();
+  location.reload();
+}
+
+async function checkUser(){
+  const { data } = await supabaseClient.auth.getUser();
+  if(data.user){
+    document.getElementById('accountTitle').innerText = "Hello, " + (data.user.email);
+    document.getElementById('accountSub').innerText = "You are logged in • Your info is saved in Supabase";
+    document.getElementById('logoutBtn').style.display = "block";
+  }
+}
+checkUser();
     </script>
 </body>
 </html>
