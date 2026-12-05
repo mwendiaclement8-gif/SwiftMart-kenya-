@@ -674,6 +674,92 @@
   .icon-btn.delete:hover { background: rgba(239,68,68,0.15); color: var(--danger); border-color: var(--danger); }
 
   /* ============================================
+     IMAGE SOURCE SWITCHER & PREVIEW
+     ============================================ */
+  .img-source-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .img-source-btn {
+    flex: 1;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-body);
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: var(--transition);
+  }
+
+  .img-source-btn.active {
+    background: var(--brand);
+    color: var(--text-inverse);
+    border-color: var(--brand);
+  }
+
+  .file-drop-box {
+    border: 1.5px dashed var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    background: var(--bg-body);
+    text-align: center;
+  }
+
+  .file-drop-box input[type="file"] {
+    width: 100%;
+    padding: 8px;
+    font-size: 0.78rem;
+    background: var(--bg-input);
+  }
+
+  .img-preview-box {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-body);
+  }
+
+  .img-preview-box img {
+    width: 52px;
+    height: 52px;
+    border-radius: 10px;
+    object-fit: cover;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+  }
+
+  .img-preview-meta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .img-preview-meta .title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .img-preview-meta .sub {
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ============================================
      MODAL
      ============================================ */
   .modal-overlay {
@@ -695,7 +781,7 @@
     border: 1px solid var(--border);
     border-radius: 20px;
     width: 100%;
-    max-width: 520px;
+    max-width: 540px;
     max-height: 90vh;
     overflow-y: auto;
     box-shadow: var(--shadow-lg);
@@ -1244,8 +1330,47 @@
             </div>
 
             <div class="form-group full">
-              <label>Image URL</label>
-              <input type="url" id="pImageUrl" placeholder="https://example.com/image.jpg">
+              <label>Product Picture Source</label>
+              <div class="img-source-tabs">
+                <button type="button" class="img-source-btn active" id="modeUrlBtn" onclick="setImageSourceMode('url')">
+                  <i class="fas fa-link"></i> Image URL
+                </button>
+                <button type="button" class="img-source-btn" id="modeFileBtn" onclick="setImageSourceMode('file')">
+                  <i class="fas fa-upload"></i> Upload from Storage
+                </button>
+              </div>
+
+              <div id="urlSourceGroup">
+                <input
+                  type="url"
+                  id="pImageUrl"
+                  placeholder="https://example.com/image.jpg"
+                  oninput="updateImagePreview()"
+                >
+              </div>
+
+              <div id="fileSourceGroup" class="file-drop-box" style="display:none;">
+                <input
+                  type="file"
+                  id="pImageFile"
+                  accept="image/*"
+                  onchange="handleLocalImageSelect(event)"
+                >
+                <small style="display:block;margin-top:6px;color:var(--text-secondary);">
+                  Uploads to Supabase Storage bucket <strong>product-images</strong> (max 5 MB).
+                </small>
+              </div>
+
+              <div class="img-preview-box">
+                <img id="pImagePreview" src="" alt="Preview" style="display:none;">
+                <div id="pImagePreviewFallback" class="product-thumb">
+                  <i class="fas fa-image"></i>
+                </div>
+                <div class="img-preview-meta">
+                  <div class="title" id="pPreviewTitle">No image selected</div>
+                  <div class="sub" id="pPreviewSub">Paste a URL or choose a file from your device</div>
+                </div>
+              </div>
             </div>
 
             <div class="form-group full">
@@ -1274,6 +1399,9 @@
 <script>
   const SUPABASE_URL = "https://buwwkbfcbqtnnbjbykzm.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_mO0snpFuOx4PTEtniQZ32Q_qjDFX-56";
+  const ALLOWED_ADMIN_EMAIL = "mwendiaclement8@gmail.com";
+  const PRODUCT_IMAGES_BUCKET = "product-images";
+
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   let allProducts = [];
@@ -1285,6 +1413,30 @@
   let currentUser = null;
   let currentRange = '7d';
   let currentTheme = localStorage.getItem('swiftmart-admin-theme') || 'light';
+  let imageSourceMode = 'url';
+  let selectedLocalFile = null;
+  let localPreviewObjectUrl = null;
+  let realtimeSubscribed = false;
+
+  function isAuthorizedAdmin(user) {
+    const email = (user?.email || '').trim().toLowerCase();
+    return Boolean(email) && email === ALLOWED_ADMIN_EMAIL.toLowerCase();
+  }
+
+  async function denyUnauthorizedAccess(user) {
+    const attemptedEmail = user?.email || 'unknown user';
+    await recordActivity(
+      'auth',
+      'Access Denied',
+      `Blocked non-admin login attempt by ${attemptedEmail}`,
+      user
+    );
+    try {
+      await db.auth.signOut();
+    } catch (_) {}
+    alert(`Access denied: only ${ALLOWED_ADMIN_EMAIL} can access the SwiftMart Admin Dashboard.`);
+    window.location.href = 'auth.html';
+  }
 
   /* ============================================
      THEME MANAGEMENT
@@ -1373,16 +1525,16 @@
         .from('activity_logs')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(100);
+        .limit(150);
 
-      if (!error && Array.isArray(data) && data.length > 0) {
+      if (!error && Array.isArray(data)) {
         const mergedMap = new Map();
         [...data, ...localList].forEach(item => {
-          const key = item.id || `${item.user_email}-${item.action}-${item.created_at}`;
+          const key = item.id || `${item.user_email || ''}-${item.action || ''}-${item.created_at || ''}`;
           if (!mergedMap.has(key)) mergedMap.set(key, item);
         });
         allActivities = Array.from(mergedMap.values()).sort(
-          (a, b) => new Date(b.created_at) - new Date(a.created_at)
+          (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)
         );
       } else {
         allActivities = localList;
@@ -1408,14 +1560,17 @@
     const recent = allActivities.slice(0, 5);
     let html = `<table><tbody>`;
     recent.forEach(item => {
+      const userLabel = item.user_email || item.user_name || 'User';
+      const actionLabel = item.action || item.event || item.activity || 'Activity';
+      const detailLabel = item.details || item.description || item.metadata_text || '';
       const timeStr = item.created_at
         ? new Date(item.created_at).toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })
         : '-';
       html += `<tr>
         <td style="padding:12px 22px;">
           <div class="product-meta">
-            <div class="name">${item.action} <span style="color:var(--text-secondary);font-weight:400;">· ${item.user_email}</span></div>
-            <div class="sub">${item.details || ''}</div>
+            <div class="name">${actionLabel} <span style="color:var(--text-secondary);font-weight:400;">· ${userLabel}</span></div>
+            <div class="sub">${detailLabel}</div>
           </div>
         </td>
         <td style="text-align:right;padding-right:22px;font-size:0.75rem;color:var(--text-secondary);white-space:nowrap;">${timeStr}</td>
@@ -1434,14 +1589,14 @@
 
     let filtered = allActivities;
     if (typeFilter !== 'all') {
-      filtered = filtered.filter(a => a.category === typeFilter);
+      filtered = filtered.filter(a => (a.category || a.type || '').toLowerCase() === typeFilter);
     }
     if (search) {
       filtered = filtered.filter(a =>
         (a.user_email || '').toLowerCase().includes(search) ||
         (a.user_name || '').toLowerCase().includes(search) ||
-        (a.action || '').toLowerCase().includes(search) ||
-        (a.details || '').toLowerCase().includes(search)
+        (a.action || a.event || '').toLowerCase().includes(search) ||
+        (a.details || a.description || '').toLowerCase().includes(search)
       );
     }
 
@@ -1450,7 +1605,7 @@
         <div class="empty-state">
           <i class="fas fa-user-clock"></i>
           <p>No matching session or activity logs</p>
-          <small>Login events, product edits, and navigation appear here automatically</small>
+          <small>Customer signups, logins, product edits, and navigation appear here automatically</small>
         </div>
       `;
       return;
@@ -1474,7 +1629,10 @@
       <tbody>`;
 
     filtered.forEach(item => {
-      const b = badgeMap[item.category] || { cls: 'info', label: item.category || 'Event' };
+      const catKey = (item.category || item.type || 'navigation').toLowerCase();
+      const b = badgeMap[catKey] || { cls: 'info', label: item.category || item.type || 'Event' };
+      const actionLabel = item.action || item.event || item.activity || 'Event';
+      const detailLabel = item.details || item.description || '-';
       const when = item.created_at
         ? new Date(item.created_at).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' })
         : '-';
@@ -1482,15 +1640,15 @@
       html += `<tr>
         <td>
           <div class="product-meta">
-            <div class="name">${item.user_name || 'User'}</div>
+            <div class="name">${item.user_name || (item.user_email ? item.user_email.split('@')[0] : 'User')}</div>
             <div class="sub">${item.user_email || '-'}</div>
           </div>
         </td>
         <td><span class="status-badge ${b.cls}">${b.label}</span></td>
         <td>
           <div class="product-meta">
-            <div class="name">${item.action}</div>
-            <div class="sub">${item.details || '-'}</div>
+            <div class="name">${actionLabel}</div>
+            <div class="sub">${detailLabel}</div>
           </div>
         </td>
         <td style="white-space:nowrap;font-size:0.78rem;color:var(--text-secondary);">${when}</td>
@@ -1517,10 +1675,13 @@
 
     db.auth.onAuthStateChange(async (event, session) => {
       if (event === 'SIGNED_IN' && session?.user) {
+        if (!isAuthorizedAdmin(session.user)) {
+          await denyUnauthorizedAccess(session.user);
+          return;
+        }
         currentUser = session.user;
         await recordActivity('auth', 'User Signed In', `Active session started for ${session.user.email}`, session.user);
       } else if (event === 'SIGNED_OUT') {
-        await recordActivity('auth', 'User Signed Out', 'Session terminated');
         currentUser = null;
       }
     });
@@ -1531,6 +1692,12 @@
       window.location.href = 'auth.html';
       return;
     }
+
+    if (!isAuthorizedAdmin(user)) {
+      await denyUnauthorizedAccess(user);
+      return;
+    }
+
     currentUser = user;
 
     const adminName = user.user_metadata?.full_name || user.email?.split('@')[0] || 'Admin';
@@ -1539,17 +1706,40 @@
 
     await recordActivity('auth', 'Session Verified', `Admin dashboard opened by ${user.email}`, user);
     await loadAllData();
-    subscribeRealtimeProducts();
+    subscribeRealtimeTables();
   }
 
-  function subscribeRealtimeProducts() {
+  function subscribeRealtimeTables() {
+    if (realtimeSubscribed) return;
+    realtimeSubscribed = true;
+
     try {
-      db.channel('products-realtime')
+      db.channel('admin-live-sync')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, async () => {
           await loadProducts();
           updateStats();
           renderRecentProducts();
           renderCharts();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, async (payload) => {
+          await loadCustomers();
+          updateStats();
+          if (payload.eventType === 'INSERT' && payload.new) {
+            await recordActivity(
+              'auth',
+              'New Customer Registered',
+              `${payload.new.full_name || 'Customer'} (${payload.new.email || 'no email'}) registered`
+            );
+          }
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'activity_logs' }, async () => {
+          await loadActivities();
+          updateStats();
+          renderRecentActivity();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, async () => {
+          await loadOrders();
+          updateStats();
         })
         .subscribe();
     } catch (_) {
@@ -1611,6 +1801,13 @@
       document.getElementById('customersTabCount').textContent = allCustomers.length;
     } catch (err) {
       console.error('Customers load error:', err);
+      document.getElementById('customersTable').innerHTML = `
+        <div class="empty-state">
+          <i class="fas fa-user-slash"></i>
+          <p>Unable to load customers</p>
+          <small>${err.message || 'Check Supabase profiles table permissions'}</small>
+        </div>
+      `;
     }
   }
 
@@ -1754,7 +1951,7 @@
       <tbody>`;
 
     filtered.forEach(c => {
-      const name = c.full_name || 'Unknown';
+      const name = c.full_name || c.name || 'Unknown';
       const initials = getInitials(name);
       const joined = c.created_at
         ? new Date(c.created_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -1766,7 +1963,7 @@
             <div class="product-thumb" style="background:linear-gradient(135deg,#0b2b4e,#1e4a76);color:white;font-weight:700;font-size:0.75rem;border:none;">${initials}</div>
             <div class="product-meta">
               <div class="name">${name}</div>
-              <div class="sub">Customer</div>
+              <div class="sub">${c.id ? 'ID: ' + String(c.id).slice(0, 8) : 'Customer'}</div>
             </div>
           </div>
         </td>
@@ -1990,6 +2187,121 @@
   }
 
   /* ============================================
+     IMAGE SOURCE (URL + LOCAL STORAGE UPLOAD)
+     ============================================ */
+  function setImageSourceMode(mode) {
+    imageSourceMode = mode === 'file' ? 'file' : 'url';
+    document.getElementById('modeUrlBtn').classList.toggle('active', imageSourceMode === 'url');
+    document.getElementById('modeFileBtn').classList.toggle('active', imageSourceMode === 'file');
+    document.getElementById('urlSourceGroup').style.display = imageSourceMode === 'url' ? 'block' : 'none';
+    document.getElementById('fileSourceGroup').style.display = imageSourceMode === 'file' ? 'block' : 'none';
+    updateImagePreview();
+  }
+
+  function clearLocalPreviewUrl() {
+    if (localPreviewObjectUrl) {
+      URL.revokeObjectURL(localPreviewObjectUrl);
+      localPreviewObjectUrl = null;
+    }
+  }
+
+  function handleLocalImageSelect(event) {
+    const file = event.target.files?.[0] || null;
+    clearLocalPreviewUrl();
+    selectedLocalFile = null;
+
+    if (!file) {
+      updateImagePreview();
+      return;
+    }
+
+    if (!file.type.startsWith('image/')) {
+      showToast('Please select a valid image file', 'error');
+      event.target.value = '';
+      updateImagePreview();
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('Image must be 5 MB or smaller', 'error');
+      event.target.value = '';
+      updateImagePreview();
+      return;
+    }
+
+    selectedLocalFile = file;
+    localPreviewObjectUrl = URL.createObjectURL(file);
+    updateImagePreview();
+  }
+
+  function updateImagePreview() {
+    const imgEl = document.getElementById('pImagePreview');
+    const fallbackEl = document.getElementById('pImagePreviewFallback');
+    const titleEl = document.getElementById('pPreviewTitle');
+    const subEl = document.getElementById('pPreviewSub');
+    const urlVal = document.getElementById('pImageUrl').value.trim();
+
+    let src = '';
+    let title = 'No image selected';
+    let sub = 'Paste a URL or choose a file from your device';
+
+    if (imageSourceMode === 'file' && selectedLocalFile && localPreviewObjectUrl) {
+      src = localPreviewObjectUrl;
+      title = selectedLocalFile.name;
+      sub = `${(selectedLocalFile.size / 1024).toFixed(1)} KB · Ready to upload to Supabase Storage`;
+    } else if (urlVal) {
+      src = urlVal;
+      title = 'External / Existing Image URL';
+      sub = urlVal;
+    }
+
+    if (src) {
+      imgEl.src = src;
+      imgEl.style.display = 'block';
+      fallbackEl.style.display = 'none';
+      imgEl.onerror = () => {
+        imgEl.style.display = 'none';
+        fallbackEl.style.display = 'flex';
+      };
+    } else {
+      imgEl.removeAttribute('src');
+      imgEl.style.display = 'none';
+      fallbackEl.style.display = 'flex';
+    }
+
+    titleEl.textContent = title;
+    subEl.textContent = sub;
+  }
+
+  async function uploadLocalProductImage(file) {
+    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const filePath = `products/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeName}`;
+
+    const { error: uploadError } = await db.storage
+      .from(PRODUCT_IMAGES_BUCKET)
+      .upload(filePath, file, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: file.type || `image/${ext}`
+      });
+
+    if (uploadError) {
+      throw new Error(`Storage upload failed (${PRODUCT_IMAGES_BUCKET}): ${uploadError.message}`);
+    }
+
+    const { data: pubData } = db.storage
+      .from(PRODUCT_IMAGES_BUCKET)
+      .getPublicUrl(filePath);
+
+    if (!pubData?.publicUrl) {
+      throw new Error('Could not generate public URL for uploaded image');
+    }
+
+    return pubData.publicUrl;
+  }
+
+  /* ============================================
      PRODUCT MODAL & AUTO-REFRESH CRUD
      ============================================ */
   function openProductModal(productId = null) {
@@ -1997,6 +2309,8 @@
     const form = document.getElementById('productForm');
     form.reset();
     document.getElementById('editProductId').value = '';
+    selectedLocalFile = null;
+    clearLocalPreviewUrl();
 
     if (productId !== null && productId !== '') {
       const product = allProducts.find(p => String(p.id) === String(productId));
@@ -2011,14 +2325,19 @@
       document.getElementById('pStatus').value = product.status || 'active';
       document.getElementById('pImageUrl').value = product.image_url || '';
       document.getElementById('pIcon').value = product.icon || 'fa-box';
+      setImageSourceMode('url');
     } else {
       document.getElementById('modalTitle').innerHTML = '<i class="fas fa-plus"></i> Add New Product';
+      setImageSourceMode('url');
     }
 
+    updateImagePreview();
     modal.classList.add('active');
   }
 
   function closeProductModal() {
+    clearLocalPreviewUrl();
+    selectedLocalFile = null;
     document.getElementById('productModal').classList.remove('active');
   }
 
@@ -2034,17 +2353,19 @@
     const btn = document.getElementById('saveProductBtn');
     const editId = document.getElementById('editProductId').value;
 
-    const productData = {
-      name: document.getElementById('pName').value.trim(),
-      price: Number(document.getElementById('pPrice').value),
-      old_price: Number(document.getElementById('pOldPrice').value) || Number(document.getElementById('pPrice').value),
-      category: document.getElementById('pCategory').value,
-      status: document.getElementById('pStatus').value,
-      image_url: document.getElementById('pImageUrl').value.trim() || null,
-      icon: document.getElementById('pIcon').value.trim() || 'fa-box'
-    };
+    const existingProduct = editId
+      ? allProducts.find(item => String(item.id) === String(editId))
+      : null;
 
-    if (!productData.name || Number.isNaN(productData.price) || !productData.category) {
+    const nameVal = document.getElementById('pName').value.trim();
+    const priceVal = Number(document.getElementById('pPrice').value);
+    const oldPriceVal = Number(document.getElementById('pOldPrice').value) || priceVal;
+    const categoryVal = document.getElementById('pCategory').value;
+    const statusVal = document.getElementById('pStatus').value;
+    const iconVal = document.getElementById('pIcon').value.trim() || 'fa-box';
+    const typedUrl = document.getElementById('pImageUrl').value.trim();
+
+    if (!nameVal || Number.isNaN(priceVal) || !categoryVal) {
       showToast('Please fill in all required fields', 'error');
       return;
     }
@@ -2053,6 +2374,25 @@
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
 
     try {
+      let finalImageUrl = null;
+      if (imageSourceMode === 'file' && selectedLocalFile) {
+        finalImageUrl = await uploadLocalProductImage(selectedLocalFile);
+      } else if (typedUrl) {
+        finalImageUrl = typedUrl;
+      } else if (imageSourceMode === 'file' && existingProduct?.image_url) {
+        finalImageUrl = existingProduct.image_url;
+      }
+
+      const productData = {
+        name: nameVal,
+        price: priceVal,
+        old_price: oldPriceVal,
+        category: categoryVal,
+        status: statusVal,
+        image_url: finalImageUrl,
+        icon: iconVal
+      };
+
       if (editId) {
         const { data, error } = await db
           .from('products')
